@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>主题书架 · 独立留言板版编辑器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            padding: 20px;
+            color: #0f172a;
+        }
+
+        .editor-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 24px;
+        }
+
+        .editor-panel {
+            flex: 1.2;
+            min-width: 320px;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            padding: 24px;
+        }
+
+        .preview-panel {
+            flex: 2;
+            min-width: 360px;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            border-left: 4px solid #8b5cf6;
+            padding-left: 14px;
+            color: #1e1b4b;
+        }
+
+        .articles-list {
+            margin-bottom: 20px;
+            max-height: 280px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 12px;
+            background: #f8fafc;
+        }
+
+        .article-item {
+            background: white;
+            border-radius: 16px;
+            padding: 12px 16px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+
+        .article-info {
+            flex: 1;
+        }
+        .article-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+        .article-word-count {
+            font-size: 0.7rem;
+            color: #64748b;
+        }
+        .delete-article {
+            background: #fee2e2;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 40px;
+            color: #dc2626;
+            cursor: pointer;
+            font-size: 0.75rem;
+        }
+        .edit-article {
+            background: #e0e7ff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 40px;
+            color: #4338ca;
+            cursor: pointer;
+            font-size: 0.75rem;
+            margin-right: 6px;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+        label {
+            font-weight: 500;
+            display: block;
+            margin-bottom: 6px;
+            font-size: 0.9rem;
+        }
+        input, textarea {
+            width: 100%;
+            border: 1px solid #cbd5e1;
+            border-radius: 20px;
+            padding: 12px 16px;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+        textarea {
+            resize: vertical;
+            min-height: 150px;
+        }
+        button {
+            background: #8b5cf6;
+            border: none;
+            border-radius: 40px;
+            padding: 10px 20px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 0.85rem;
+        }
+        button.secondary {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+        .img-preview {
+            margin-top: 8px;
+            max-width: 100%;
+            max-height: 80px;
+            border-radius: 12px;
+            object-fit: cover;
+        }
+
+        .phone-mock {
+            background: #fefce8;
+            border-radius: 32px;
+            overflow-y: auto;
+            max-height: 70vh;
+            padding: 16px;
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .note {
+            font-size: 0.75rem;
+            color: #64748b;
+            margin-top: 12px;
+            text-align: center;
+        }
+        
+        .backend-input {
+            background: #ede9fe;
+            border-radius: 20px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="editor-container">
+    <!-- 左侧编辑区 -->
+    <div class="editor-panel">
+        <div class="section-title">📚 主题书架 · 独立留言板版</div>
+        
+        <!-- 留言板后端配置 -->
+        <div class="backend-input">
+            <label>💬 Twikoo 后端地址（必填）</label>
+            <input type="text" id="twikooEnvId" placeholder="例如: twikoo-production-47ba.up.railway.app" value="twikoo-production-47ba.up.railway.app">
+            <div class="note">就是你部署在 Railway 上的域名，每篇文章的留言会独立存储</div>
+        </div>
+        
+        <!-- 主题图片 -->
+        <div class="form-group">
+            <label>🎨 顶部主题图片（约占页面1/3，建议宽图）</label>
+            <input type="file" id="themeImageInput" accept="image/*">
+            <div id="themePreview"></div>
+        </div>
+
+        <!-- 文章列表管理 -->
+        <div class="form-group">
+            <label>📖 文章列表（点击按钮跳转阅读）</label>
+            <div id="articlesListContainer" class="articles-list">
+                <div style="color:#94a3b8; text-align:center; padding:20px;">暂无文章，请添加</div>
+            </div>
+        </div>
+
+        <!-- 新增/编辑文章表单 -->
+        <div style="background:#f1f5f9; padding:16px; border-radius:24px; margin-top:8px;">
+            <div class="form-group">
+                <input type="text" id="articleTitle" placeholder="文章标题，例如：第一章 缘起">
+            </div>
+            <div class="form-group">
+                <textarea id="articleContent" placeholder="正文内容（纯文本）&#10;&#10;首行缩进会在阅读器中自动处理，适合手机阅读。"></textarea>
+            </div>
+            <div class="flex-row">
+                <button id="addArticleBtn">➕ 添加 / 更新文章</button>
+                <button id="cancelEditBtn" class="secondary">✖️ 取消编辑</button>
+            </div>
+            <div class="note">💡 提示：纯文本即可，阅读时会自动排版（宋体、首行缩进、舒适行距）</div>
+        </div>
+
+        <button id="exportBtn" style="width:100%; margin-top:24px; background:#10b981; padding:14px;">📀 导出完整书架 HTML（每篇文章独立留言板）</button>
+        <div class="note">导出的文件可直接在浏览器打开，每篇文章底部都有独立的评论区</div>
+    </div>
+
+    <!-- 右侧手机预览区 -->
+    <div class="preview-panel">
+        <div class="section-title">📱 手机预览效果（书架主页）</div>
+        <div class="phone-mock" id="livePreviewArea">
+            <!-- 动态预览 -->
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 数据 ----------
+    let themeImageData = null;
+    let articles = [];
+    let editingId = null;
+
+    // DOM 元素
+    const themeImageInput = document.getElementById('themeImageInput');
+    const themePreview = document.getElementById('themePreview');
+    const articlesListContainer = document.getElementById('articlesListContainer');
+    const articleTitle = document.getElementById('articleTitle');
+    const articleContent = document.getElementById('articleContent');
+    const addArticleBtn = document.getElementById('addArticleBtn');
+    const cancelEditBtn = document.getElementById('cancelEditBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const livePreviewArea = document.getElementById('livePreviewArea');
+    const twikooEnvId = document.getElementById('twikooEnvId');
+
+    function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    themeImageInput.addEventListener('change', async (e) => {
+        if (e.target.files && e.target.files[0]) {
+            themeImageData = await fileToBase64(e.target.files[0]);
+            updateThemePreview();
+            renderLivePreview();
+        }
+    });
+
+    function updateThemePreview() {
+        themePreview.innerHTML = '';
+        if (themeImageData) {
+            const img = document.createElement('img');
+            img.src = themeImageData;
+            img.className = 'img-preview';
+            themePreview.appendChild(img);
+        } else {
+            themePreview.innerHTML = '<div style="color:#94a3b8; font-size:0.8rem;">未选择图片</div>';
+        }
+    }
+
+    function renderArticlesList() {
+        if (articles.length === 0) {
+            articlesListContainer.innerHTML = '<div style="color:#94a3b8; text-align:center; padding:20px;">📭 暂无文章，点击上方添加</div>';
+            return;
+        }
+        articlesListContainer.innerHTML = '';
+        articles.forEach(article => {
+            const div = document.createElement('div');
+            div.className = 'article-item';
+            const wordCount = article.content.length;
+            const readTime = Math.max(1, Math.ceil(wordCount / 500));
+            div.innerHTML = `
+                <div class="article-info">
+                    <div class="article-title">📄 ${escapeHtml(article.title)}</div>
+                    <div class="article-word-count">约 ${readTime} 分钟阅读 · ${wordCount} 字</div>
+                </div>
+                <div>
+                    <button class="edit-article" data-id="${article.id}">编辑</button>
+                    <button class="delete-article" data-id="${article.id}">删除</button>
+                </div>
+            `;
+            articlesListContainer.appendChild(div);
+        });
+
+        document.querySelectorAll('.edit-article').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(btn.dataset.id);
+                startEditArticle(id);
+            });
+        });
+        document.querySelectorAll('.delete-article').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(btn.dataset.id);
+                deleteArticleById(id);
+            });
+        });
+    }
+
+    function startEditArticle(id) {
+        const article = articles.find(a => a.id === id);
+        if (article) {
+            articleTitle.value = article.title;
+            articleContent.value = article.content;
+            editingId = id;
+        }
+    }
+
+    function deleteArticleById(id) {
+        articles = articles.filter(a => a.id !== id);
+        if (editingId === id) {
+            editingId = null;
+            articleTitle.value = '';
+            articleContent.value = '';
+        }
+        renderArticlesList();
+        renderLivePreview();
+    }
+
+    function addOrUpdateArticle() {
+        const title = articleTitle.value.trim();
+        const content = articleContent.value.trim();
+        if (!title) {
+            alert("请填写文章标题");
+            return;
+        }
+        if (!content) {
+            alert("请填写正文内容");
+            return;
+        }
+
+        if (editingId !== null) {
+            const index = articles.findIndex(a => a.id === editingId);
+            if (index !== -1) {
+                articles[index] = { ...articles[index], title, content };
+            }
+            editingId = null;
+        } else {
+            const newId = Date.now();
+            articles.push({ id: newId, title, content });
+        }
+        articleTitle.value = '';
+        articleContent.value = '';
+        renderArticlesList();
+        renderLivePreview();
+    }
+
+    cancelEditBtn.addEventListener('click', () => {
+        editingId = null;
+        articleTitle.value = '';
+        articleContent.value = '';
+    });
+    addArticleBtn.addEventListener('click', addOrUpdateArticle);
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    function renderLivePreview() {
+        if (!livePreviewArea) return;
+
+        let html = `
+            <div style="text-align:center; margin-bottom:20px; border-radius:24px; overflow:hidden;">
+                ${themeImageData ? `<img src="${themeImageData}" style="width:100%; max-height:180px; object-fit:cover; border-radius:20px;">` : '<div style="background:#e2e8f0; height:140px; border-radius:20px; display:flex; align-items:center; justify-content:center; color:#64748b;">📷 主题图片区域</div>'}
+            </div>
+            <div style="margin-bottom:24px;">
+                <h3 style="font-family:system-ui; margin-bottom:16px; font-size:1.25rem;">📚 作品书架</h3>
+                <div style="display:flex; flex-direction:column; gap:12px;">
+        `;
+
+        if (articles.length === 0) {
+            html += `<div style="padding:32px; background:#f1f5f9; border-radius:28px; text-align:center; color:#475569;">✨ 暂无文章，请在左侧添加</div>`;
+        } else {
+            articles.forEach(article => {
+                const readTime = Math.max(1, Math.ceil(article.content.length / 500));
+                html += `
+                    <div style="background:#f8fafc; border-radius:24px; padding:16px 20px; box-shadow:0 1px 3px rgba(0,0,0,0.05);">
+                        <div style="font-weight:700; font-size:1.1rem; margin-bottom:6px;">📖 ${escapeHtml(article.title)}</div>
+                        <div style="font-size:0.7rem; color:#64748b; margin-bottom:12px;">⏱️ ${readTime}分钟阅读 · ${article.content.length}字</div>
+                        <div><span style="background:#8b5cf6; padding:6px 16px; border-radius:30px; color:white; font-size:0.75rem; display:inline-block;">阅读全文 →</span></div>
+                    </div>
+                `;
+            });
+        }
+
+        html += `</div></div>`;
+        html += `<div style="margin-top:24px; padding:16px; background:#f1f5f9; border-radius:24px; text-align:center; color:#64748b; font-size:0.8rem;">💡 导出后，每篇文章底部都会有独立的留言板（互不干扰）</div>`;
+        livePreviewArea.innerHTML = html;
+    }
+
+    // ---------- 导出 HTML（每篇文章独立留言板，主页无留言板）----------
+    function generateFullHTML() {
+        const theme = themeImageData || '';
+        const articlesData = articles.map(a => ({ id: a.id, title: a.title, content: a.content }));
+        const twikooUrl = twikooEnvId.value.trim();
+        const finalTwikooUrl = twikooUrl || "twikoo-production-47ba.up.railway.app";
+
+        return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <title>主题书架 · 作品集</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #f5f2eb;
+            font-family: 'Georgia', 'Times New Roman', '宋体', SimSun, serif;
+            padding: 20px 16px 40px;
+            color: #2c3e2f;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 32px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.05);
+            overflow: hidden;
+            padding: 24px 22px 40px;
+        }
+        .reading-page {
+            font-family: 'Georgia', 'Times New Roman', '宋体', SimSun, serif;
+            line-height: 1.85;
+            font-size: 1rem;
+            color: #1e2a2c;
+        }
+        .reading-page p {
+            text-indent: 2em;
+            margin: 0.75em 0;
+        }
+        .back-home {
+            display: inline-block;
+            background: #e9e5d8;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 40px;
+            font-size: 0.85rem;
+            margin-bottom: 24px;
+            cursor: pointer;
+            font-weight: 500;
+            font-family: system-ui;
+        }
+        .book-btn {
+            background: #f8f6f0;
+            border-radius: 24px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            transition: 0.1s ease;
+            border: 1px solid #edeae2;
+        }
+        .book-btn:active {
+            background: #efebe2;
+            transform: scale(0.99);
+        }
+        .theme-img {
+            width: 100%;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: 24px;
+            margin-bottom: 24px;
+        }
+        h2 {
+            font-family: system-ui;
+            margin-bottom: 16px;
+            font-size: 1.35rem;
+        }
+        hr {
+            margin: 20px 0;
+            border: none;
+            border-top: 1px solid #e6e2d8;
+        }
+        .comment-area {
+            margin-top: 40px;
+            border-top: 2px solid #edeae2;
+            padding-top: 28px;
+        }
+        .comment-area h3 {
+            font-family: system-ui;
+            margin-bottom: 16px;
+            font-size: 1.2rem;
+        }
+        .twikoo {
+            margin-top: 8px;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/twikoo@1.7.7/dist/twikoo.all.min.js"><\/script>
+</head>
+<body>
+<div id="app" class="container"></div>
+<script>
+    const themeImage = ${JSON.stringify(theme)};
+    const articlesData = ${JSON.stringify(articlesData)};
+    const twikooUrl = ${JSON.stringify(finalTwikooUrl)};
+    let currentView = "home";
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    function formatContent(text) {
+        if (!text) return '';
+        const lines = escapeHtml(text).split(/\\r?\\n/);
+        let result = '';
+        for (let line of lines) {
+            if (line.trim() === '') {
+                result += '<br>';
+            } else {
+                result += '<p>' + line + '<\/p>';
+            }
+        }
+        return result;
+    }
+
+    // 初始化留言板（根据文章ID作为独立路径）
+    function initCommentsForArticle(articleId) {
+        const commentEl = document.getElementById('twikoo-comments');
+        if (commentEl && twikooUrl) {
+            // 使用文章ID作为独立路径，确保每篇文章的留言互不干扰
+            const commentPath = "/article/" + articleId;
+            twikoo.init({
+                el: '#twikoo-comments',
+                envId: twikooUrl,
+                path: commentPath,
+                onError: function(err) { console.warn('Twikoo 加载失败', err); }
+            });
+        }
+    }
+
+    // 书架主页（无留言板）
+    function renderHome() {
+        let booksHtml = '';
+        if (articlesData.length === 0) {
+            booksHtml = '<div style="padding:32px; text-align:center; color:#9b957f;">📭 暂无文章</div>';
+        } else {
+            articlesData.forEach(article => {
+                const readTime = Math.max(1, Math.ceil(article.content.length / 500));
+                booksHtml += \`
+                    <div class="book-btn" data-id="\${article.id}">
+                        <div style="font-weight:700; font-size:1.15rem; margin-bottom:6px;">📖 \${escapeHtml(article.title)}</div>
+                        <div style="font-size:0.7rem; color:#7f6e5b;">⏱️ \${readTime}分钟阅读 · \${article.content.length}字</div>
+                    </div>
+                \`;
+            });
+        }
+
+        const html = \`
+            <div style="text-align:center;">
+                \${themeImage ? \`<img src="\${themeImage}" class="theme-img" alt="主题图">\` : '<div style="background:#e6e0d4; height:150px; border-radius:24px; margin-bottom:24px;"></div>'}
+            </div>
+            <h2>📚 作品书架</h2>
+            <div id="booksList">
+                \${booksHtml}
+            </div>
+        \`;
+        document.getElementById('app').innerHTML = html;
+
+        // 绑定书籍点击
+        document.querySelectorAll('.book-btn').forEach(el => {
+            el.addEventListener('click', (e) => {
+                const id = parseInt(el.dataset.id);
+                const article = articlesData.find(a => a.id === id);
+                if (article) renderReading(article);
+            });
+        });
+    }
+
+    // 阅读页（底部显示该文章独立的留言板）
+    function renderReading(article) {
+        const contentHtml = formatContent(article.content);
+        const html = \`
+            <div class="reading-page">
+                <button class="back-home" id="backHomeBtn">← 返回书架</button>
+                <h1 style="text-align:center; font-size:1.6rem; margin-bottom:12px;">\${escapeHtml(article.title)}</h1>
+                <div style="border-bottom:1px solid #e6e2d8; margin:16px 0 20px;"></div>
+                <div>\${contentHtml}</div>
+                <div class="comment-area">
+                    <h3>💬 读者留言 · 《\${escapeHtml(article.title)}》</h3>
+                    <div id="twikoo-comments" class="twikoo"></div>
+                </div>
+                <hr>
+                <button class="back-home" id="backHomeBottom" style="display:block; margin:24px auto 0;">← 返回书架</button>
+            </div>
+        \`;
+        document.getElementById('app').innerHTML = html;
+        
+        // 绑定返回按钮
+        document.getElementById('backHomeBtn')?.addEventListener('click', renderHome);
+        document.getElementById('backHomeBottom')?.addEventListener('click', renderHome);
+        
+        // 初始化该文章的独立留言板
+        initCommentsForArticle(article.id);
+    }
+
+    renderHome();
+<\/script>
+</body>
+</html>`;
+    }
+
+    exportBtn.addEventListener('click', () => {
+        if (articles.length === 0) {
+            alert("请至少添加一篇文章后再导出。");
+            return;
+        }
+        if (!twikooEnvId.value.trim()) {
+            alert("请填写 Twikoo 后端地址（就是你 Railway 上的域名）");
+            return;
+        }
+        const fullHtml = generateFullHTML();
+        const blob = new Blob([fullHtml], { type: 'text/html' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.href = url;
+        link.download = 'bookcase_independent_comments.html';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+    });
+
+    renderArticlesList();
+    renderLivePreview();
+</script>
+</body>
+</html>
